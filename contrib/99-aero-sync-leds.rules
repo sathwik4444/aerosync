@@ -1,0 +1,13 @@
+# Optional udev rule for ASUS TUF laptops: allows members of the `video` group
+# to write directly to `kbd_rgb_mode` (cmd=1 non-persistent static RGB), bypassing
+# per-frame D-Bus/asusd wakeups. Aero-Sync automatically falls back to asusd D-Bus
+# if this rule is not installed.
+#
+# Install:
+#   sudo install -Dm644 contrib/99-aero-sync-leds.rules /etc/udev/rules.d/99-aero-sync-leds.rules
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=leds
+#   (ensure your user is in the `video` group: groups | grep video)
+
+ACTION=="add|change", SUBSYSTEM=="leds", KERNEL=="asus::kbd_backlight", \
+    RUN+="/bin/chgrp video /sys/class/leds/%k/kbd_rgb_mode", \
+    RUN+="/bin/chmod 0664 /sys/class/leds/%k/kbd_rgb_mode"

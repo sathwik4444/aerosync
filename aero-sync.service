@@ -1,0 +1,14 @@
+[Unit]
+Description=Aero-Sync — Wayland Screen-to-Keyboard RGB Engine for ASUS Aura
+Documentation=https://github.com/sathwik4444/aerosync
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/aero-sync
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,24 +1,37 @@
 [package]
 name = "aero-sync"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
-authors = ["aero"]
-description = "Zero-Wattage Oklab RGB Screen Synchronization for ASUS TUF Laptops"
+authors = ["Sathwik Inteti <sathwik4444@gmail.com>"]
+description = "Low-latency Wayland screen-to-keyboard RGB synchronization for ASUS Aura laptops"
+license = "MIT"
+repository = "https://github.com/sathwik4444/aerosync"
+readme = "README.md"
+keywords = ["asus", "aura", "rgb", "wayland", "oklab"]
+categories = ["hardware-support", "command-line-utilities"]
+
+[features]
+default = ["wayland-native"]
+wayland-native = []
 
 [dependencies]
-tokio = { version = "1", features = ["full"] }
-zbus = "4.4"
 anyhow = "1.0"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-nvml-wrapper = "0.10.0"
-lazy_static = "1.4"
-libc = "0.2"
-
-# RGB Engine Dependencies
 ashpd = { version = "0.13", default-features = false, features = ["tokio", "raw_handle", "screencast"] }
+clap = { version = "4", features = ["derive"] }
+futures-util = "0.3"
+glib = "0.20"
 gstreamer = "0.23"
 gstreamer-app = "0.23"
-glib = "0.20"
-palette = "0.7"
-futures-util = "0.3"
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "signal", "sync", "fs"] }
+zbus = "5"
+zvariant = "5"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
