@@ -113,6 +113,7 @@ jobs:
           rpmdev-setuptree
           mkdir -p dist
 
+          git config --global --add safe.directory "$PWD"
           git archive --format=tar.gz --prefix="aero-sync-${VER}/" HEAD \
             > "$HOME/rpmbuild/SOURCES/aero-sync-${VER}.tar.gz"
 
