@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-ubuntu-portal:
+    name: Build & Test (Ubuntu 24.04 / Portal+Mutter)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config gcc libglib2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev dpkg-dev
+      - name: Syntax check shell scripts
+        run: |
+          bash -n install.sh
+          bash -n packaging/deb/build-deb.sh
+      - name: Test (--no-default-features)
+        run: cargo test --locked --no-default-features
+      - name: Build release (--no-default-features)
+        run: cargo build --locked --release --no-default-features
+      - name: Smoke-test .deb packaging
+        run: |
+          VER="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+          ./packaging/deb/build-deb.sh "$VER" target/release/aero-sync /tmp/out-deb
+          dpkg-deb --contents /tmp/out-deb/*.deb
+          dpkg-deb --info /tmp/out-deb/*.deb
+
+  test-arch-full:
+    name: Build & Test (Arch Linux / Full Native Wayland)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git rust pkgconf wayland wayland-protocols \
+            mesa libdrm libglvnd gstreamer gst-plugins-base gst-plugins-good \
+            gst-plugin-pipewire gst-plugin-va glib2 dbus
+      - uses: actions/checkout@v4
+      - name: Test (--all-features)
+        run: cargo test --locked --all-features
+      - name: Build release (--all-features)
+        run: cargo build --locked --release --all-features

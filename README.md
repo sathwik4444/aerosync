@@ -1,13 +1,189 @@
 # Aero-Sync
 
 ![Arch Linux](https://img.shields.io/badge/Arch%20Linux-1793D1?style=for-the-badge&logo=arch-linux&logoColor=white)
+![Ubuntu/Debian](https://img.shields.io/badge/Debian%20%2F%20Ubuntu-A81D33?style=for-the-badge&logo=debian&logoColor=white)
+![Fedora](https://img.shields.io/badge/Fedora-51A2DA?style=for-the-badge&logo=fedora&logoColor=white)
+![NixOS](https://img.shields.io/badge/NixOS-5277C3?style=for-the-badge&logo=nixos&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white)
 ![AUR Package](https://img.shields.io/aur/version/aero-sync-git?style=for-the-badge&color=blue&label=AUR)
 ![License](https://img.shields.io/github/license/sathwik4444/aerosync?style=for-the-badge&color=green)
 
 Low-latency, battery-friendly Wayland screen-to-keyboard RGB synchronization for ASUS TUF and ROG laptops running `asusd`.
 
-Aero-Sync v2.0 extracts dominant screen colors in **exact Björn Ottosson Oklab** perceptual space with gamut-preserving chroma mapping, drives keyboard lighting through a **critically damped second-order spring** (true **0 Hz CPU idle** once settled), and automatically selects the lowest-overhead capture backend available on your compositor.
+Aero-Sync v2 extracts dominant screen colors in **exact Björn Ottosson Oklab** perceptual space with gamut-preserving chroma mapping, drives keyboard lighting through a **critically damped second-order spring** (true **0 Hz CPU idle** once settled), and automatically selects the lowest-overhead capture backend available on your compositor.
+
+---
+
+## Quick Install (All Linux Distros)
+
+### One-Command Universal Installer
+
+Auto-detects your distro, downloads the matching verified package from [GitHub Releases](https://github.com/sathwik4444/aerosync/releases) (checking `SHA256SUMS.txt`), or falls back cleanly to building from source:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sathwik4444/aerosync/main/install.sh | bash
+```
+
+Pass flags after `bash -s --` (for example `--enable`, `--with-udev`, `--from-source`, `--no-native-wayland`, or `--uninstall`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sathwik4444/aerosync/main/install.sh | bash -s -- --enable
+```
+
+---
+
+## Install by Distribution
+
+| Distribution | Method | Status |
+| :--- | :--- | :--- |
+| **Arch / EndeavourOS / CachyOS / Manjaro** | AUR (`aero-sync-git`) | Live |
+| **Ubuntu / Debian / Pop!_OS / Linux Mint** | `.deb` package (GitHub Releases) | Automated via CI |
+| **Fedora / Nobara / Bazzite / RHEL-like** | `.rpm` package (GitHub Releases) | Automated via CI |
+| **openSUSE Tumbleweed / Leap** | `.rpm` package or source build | Automated via CI |
+| **NixOS / Nix** | Flake (`nix run github:sathwik4444/aerosync`) | Included (`flake.nix`) |
+| **Void / Alpine / Gentoo / Other Linux** | Prebuilt tarball or `cargo build --release` | Supported |
+
+### Arch Linux (AUR)
+
+```bash
+yay -S aero-sync-git
+# or
+paru -S aero-sync-git
+systemctl --user enable --now aero-sync
+```
+
+AUR package: https://aur.archlinux.org/packages/aero-sync-git
+
+### Ubuntu / Debian / Pop!_OS / Linux Mint (`.deb`)
+
+Download `aero-sync_<version>_amd64.deb` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/sathwik4444/aerosync/releases/latest), verify the checksum, and install:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS.txt
+sudo apt install ./aero-sync_*_amd64.deb
+systemctl --user enable --now aero-sync
+```
+
+> Note: `asusctl` is listed under `Recommends` so `apt install` succeeds even before you add the ASUS Linux repo/package. Install `asusctl`/`asusd` from https://asus-linux.org/ to control keyboard hardware.
+
+### Fedora / Nobara / Bazzite (`.rpm`)
+
+Download `aero-sync-<version>-1.*.x86_64.rpm` and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/sathwik4444/aerosync/releases/latest):
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS.txt
+sudo dnf install ./aero-sync-*.x86_64.rpm
+# On immutable Fedora/Bazzite:
+# sudo rpm-ostree install ./aero-sync-*.x86_64.rpm
+systemctl --user enable --now aero-sync
+```
+
+> Fedora users can install `asusctl` from the `lukenukem/asus-linux` Copr. A ready-to-use RPM spec is also included at [`packaging/rpm/aero-sync.spec`](packaging/rpm/aero-sync.spec).
+
+### openSUSE Tumbleweed / Leap
+
+```bash
+sudo zypper install --allow-unsigned-rpm ./aero-sync-*.x86_64.rpm
+systemctl --user enable --now aero-sync
+```
+
+*(Or use the universal installer with `--from-source` for native Wayland support linked against openSUSE's libraries.)*
+
+### NixOS / Nix (Flake)
+
+Run directly or add `github:sathwik4444/aerosync` to your flake inputs:
+
+```bash
+nix run github:sathwik4444/aerosync
+```
+
+*(Flake included at [`flake.nix`](flake.nix); community testing feedback welcome.)*
+
+### Prebuilt Tarballs (Any `x86_64` Linux)
+
+[GitHub Releases](https://github.com/sathwik4444/aerosync/releases/latest) provides two tarballs:
+
+- `aero-sync-<tag>-x86_64-linux-wayland.tar.gz` — full build (`wayland` + `mutter` + `portal`, built on Arch Linux)
+- `aero-sync-<tag>-x86_64-linux-portal.tar.gz` — portable build (`mutter` + `portal`, built on Ubuntu 24.04)
+
+```bash
+tar -xzf aero-sync-*.tar.gz
+cd aero-sync-*/
+sudo install -Dm755 aero-sync /usr/local/bin/aero-sync
+install -Dm644 aero-sync.service ~/.config/systemd/user/aero-sync.service
+systemctl --user daemon-reload && systemctl --user enable --now aero-sync
+```
+
+---
+
+## Build from Source
+
+### Dependencies by Distro
+
+- **Arch Linux:**
+  ```bash
+  sudo pacman -S --needed base-devel rust cargo pkgconf git asusctl \
+    gstreamer gst-plugins-base gst-plugins-good gst-plugin-pipewire gst-plugin-va \
+    wayland wayland-protocols mesa libdrm libglvnd
+  ```
+- **Ubuntu / Debian / Pop!_OS / Mint:**
+  ```bash
+  sudo apt-get install -y build-essential cargo rustc pkg-config git \
+    libglib2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire \
+    gstreamer1.0-vaapi xdg-desktop-portal
+  ```
+- **Fedora / Nobara:**
+  ```bash
+  sudo dnf install -y cargo rust gcc binutils pkgconf-pkg-config git \
+    gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good \
+    pipewire-gstreamer glib2-devel wayland-devel wayland-protocols-devel \
+    mesa-libgbm-devel libdrm-devel mesa-libEGL-devel mesa-libGLES-devel
+  ```
+- **openSUSE:**
+  ```bash
+  sudo zypper install -y cargo rust gcc binutils pkg-config git \
+    gstreamer-devel gstreamer-plugins-base-devel gstreamer-plugins-good \
+    gstreamer-plugin-pipewire glib2-devel wayland-devel wayland-protocols-devel \
+    Mesa-libEGL-devel Mesa-libGLESv2-devel libgbm-devel libdrm-devel
+  ```
+- **Void Linux:**
+  ```bash
+  sudo xbps-install -S rust cargo gcc pkg-config git gstreamer1-devel \
+    gst-plugins-base1-devel gst-plugins-good1 pipewire glib-devel \
+    wayland-devel wayland-protocols MesaLib-devel libdrm-devel
+  ```
+- **Alpine Linux:**
+  ```bash
+  sudo apk add cargo rust gcc musl-dev pkgconfig git gstreamer-dev \
+    gst-plugins-base-dev gst-plugins-good pipewire glib-dev \
+    wayland-dev wayland-protocols mesa-dev libdrm-dev
+  ```
+- **Gentoo:**
+  ```bash
+  emerge dev-lang/rust media-libs/gstreamer media-libs/gst-plugins-base \
+    media-libs/gst-plugins-good media-video/pipewire dev-libs/wayland \
+    dev-libs/wayland-protocols media-libs/mesa x11-libs/libdrm
+  ```
+
+### Compile & Install
+
+```bash
+git clone https://github.com/sathwik4444/aerosync.git
+cd aerosync
+
+# Full build (native Wayland ext-image-copy-capture-v1 + Mutter + Portal):
+cargo build --locked --release
+
+# Or if your distro ships wayland-protocols < 1.41 (Mutter + Portal only):
+cargo build --locked --release --no-default-features
+
+sudo install -Dm755 target/release/aero-sync /usr/local/bin/aero-sync
+install -Dm644 aero-sync.service ~/.config/systemd/user/aero-sync.service
+systemctl --user daemon-reload && systemctl --user enable --now aero-sync
+```
+
+*(Note on third-party stores: publishing to `crates.io`, Fedora Copr, Ubuntu PPA, and official distro repositories requires separate maintainer accounts/submissions and is not automated yet. Packaging files are kept ready in `packaging/`.)*
 
 ---
 
@@ -32,60 +208,10 @@ Aero-Sync v2.0 extracts dominant screen colors in **exact Björn Ottosson Oklab*
 - **Lifecycle Aware**:
   - Automatically adapts FPS on AC vs battery via `UPower`.
   - Pauses capture completely (**0% CPU/GPU**) when keyboard backlight is `0`, screen is locked (`logind` / `ScreenSaver`), or system is suspending (`PrepareForSleep`).
-- **Diagnostics & Configuration**:
-  - Built-in `--list-devices`, `--dry-run`, `--test-color #RRGGBB`, `--print-default-config`, CLI flags, and optional JSON config file.
-
----
-
-## Quick Install (Arch Linux)
-
-```bash
-yay -S aero-sync-git
-```
-
-AUR package: https://aur.archlinux.org/packages/aero-sync-git
-
-Enable and start the user service:
-
-```bash
-systemctl --user enable --now aero-sync
-```
-
-Check status and logs:
-
-```bash
-systemctl --user status aero-sync
-journalctl --user -u aero-sync -f
-```
-
----
-
-## Manual Build (Arch, Fedora, Ubuntu, Debian, etc.)
-
-### Dependencies
-
-- **Required (all builds)**: `rustc` / `cargo`, `pkg-config`, `asusctl` / `asusd`, `gstreamer`, `gst-plugins-base`, `gst-plugins-good`, `gst-plugin-pipewire`
-- **Recommended (native Wayland backend, enabled by default)**: `wayland`, `wayland-protocols` (`>= 1.41`), `mesa` / `libgbm`, `libdrm`, `libglvnd` (EGL/GLES2), C compiler (`cc`/`gcc`)
-- **Optional**: `gst-plugin-va` (Intel/AMD VA-API zero-copy acceleration for Mutter/Portal backends), `xdg-desktop-portal` (universal Wayland fallback)
-
-### Build with default features (native Wayland + Mutter + Portal)
-
-```bash
-git clone https://github.com/sathwik4444/aerosync.git
-cd aerosync
-cargo build --release
-sudo install -Dm755 target/release/aero-sync /usr/local/bin/aero-sync
-install -Dm644 aero-sync.service ~/.config/systemd/user/aero-sync.service
-systemctl --user daemon-reload
-```
-
-### Build without native Wayland bridge (Mutter + Portal only)
-
-If your distribution ships older `wayland-protocols` (`< 1.41`):
-
-```bash
-cargo build --release --no-default-features
-```
+- **Measured on ASUS TUF Gaming F15 FX507VV (Hyprland Wayland)**:
+  - Binary size: **2.9 MB** (`1.3 MB` `.pkg.tar.zst`)
+  - Runtime footprint: **`~1.4%` CPU** active startup, **0 Hz idle** once settled, **`~52 MB` RSS** (EGL/DMA-BUF)
+  - Direct sysfs write latency: **`0.34–1.29 ms`** (`0` EC stalls over 2,656 logged updates)
 
 ---
 
@@ -158,7 +284,7 @@ Default location: `$XDG_CONFIG_HOME/aero-sync/config.json` (usually `~/.config/a
 
 ## Optional: Direct Sysfs Fast Path (ASUS TUF)
 
-On ASUS TUF laptops, `kbd_rgb_mode` is root-owned by default, so Aero-Sync talks through `asusd` D-Bus automatically. If you want zero-D-Bus non-persistent (`cmd=1`) updates via the `video` group, install the optional rule in `contrib/99-aero-sync-leds.rules`:
+On ASUS TUF laptops, `kbd_rgb_mode` is root-owned by default, so Aero-Sync talks through `asusd` D-Bus automatically. If you want zero-D-Bus non-persistent (`cmd=1`) updates via the `video` group, install the optional rule in [`contrib/99-aero-sync-leds.rules`](contrib/99-aero-sync-leds.rules):
 
 ```bash
 sudo install -Dm644 contrib/99-aero-sync-leds.rules /etc/udev/rules.d/99-aero-sync-leds.rules
@@ -166,6 +292,15 @@ sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=le
 ```
 
 Pass `--no-direct-sysfs` or set `"direct_sysfs": false` to force `asusd` D-Bus at any time.
+
+---
+
+## Uninstall
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sathwik4444/aerosync/main/install.sh | bash -s -- --uninstall
+# Add --purge to also remove ~/.config/aero-sync and ~/.cache/aero-sync
+```
 
 ---
 
@@ -186,7 +321,7 @@ Pass `--no-direct-sysfs` or set `"direct_sysfs": false` to force `asusd` D-Bus a
 
 - **No Aura controller found**: Verify `asusd` is running (`systemctl status asusd`) and run `aero-sync --list-devices`.
 - **Hyprland crash during lock/unlock with `render:direct_scanout = 1`**: Aero-Sync pauses capture on `logind` lock/unlock automatically; if your Hyprland build hits `CHyprOpenGLImpl::begin` aborts during transitions, set `render:direct_scanout = 0` in your Hyprland config.
-- **Portal prompt appears repeatedly**: Check that `xdg-desktop-portal` and your compositor's portal backend (e.g. `xdg-desktop-portal-gtk` / `xdg-desktop-portal-kde` / `xdg-desktop-portal-hyprland`) are installed and running.
+- **Portal prompt appears repeatedly**: Check that `xdg-desktop-portal` and your compositor's portal backend (`xdg-desktop-portal-gtk`, `xdg-desktop-portal-kde`, `xdg-desktop-portal-hyprland`, etc.) are installed and running.
 - **Want to verify without an ASUS laptop**: Run `aero-sync --dry-run` to inspect live Oklab color extraction on your desktop.
 
 ---

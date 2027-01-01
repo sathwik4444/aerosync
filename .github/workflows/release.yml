@@ -1,0 +1,166 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to build (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb-and-portal:
+    name: Build .deb & Portable Tarball (Ubuntu 24.04)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config gcc libglib2.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev dpkg-dev
+      - name: Test & Build (--no-default-features)
+        run: |
+          cargo test --locked --no-default-features
+          cargo build --locked --release --no-default-features
+      - name: Package .deb and tarball
+        run: |
+          VER="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+          TAG="${{ inputs.tag || github.ref_name }}"
+          mkdir -p dist
+
+          ./packaging/deb/build-deb.sh "$VER" target/release/aero-sync dist
+
+          STAGE="dist/aero-sync-${TAG}-x86_64-linux-portal"
+          mkdir -p "$STAGE/contrib"
+          install -Dm755 target/release/aero-sync "$STAGE/aero-sync"
+          install -Dm644 aero-sync.service "$STAGE/aero-sync.service"
+          install -Dm644 contrib/99-aero-sync-leds.rules "$STAGE/contrib/99-aero-sync-leds.rules"
+          install -Dm644 LICENSE "$STAGE/LICENSE"
+          install -Dm644 README.md "$STAGE/README.md"
+          tar -C dist -czf "dist/aero-sync-${TAG}-x86_64-linux-portal.tar.gz" "aero-sync-${TAG}-x86_64-linux-portal"
+          rm -rf "$STAGE"
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-deb-portal
+          path: dist/*
+
+  build-arch-wayland:
+    name: Build Full Native Wayland Tarball (Arch Linux)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git rust pkgconf wayland wayland-protocols \
+            mesa libdrm libglvnd gstreamer gst-plugins-base gst-plugins-good \
+            gst-plugin-pipewire gst-plugin-va glib2 dbus
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Test & Build (--all-features)
+        run: |
+          cargo test --locked --all-features
+          cargo build --locked --release --all-features
+      - name: Package native Wayland tarball
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          mkdir -p dist
+          STAGE="dist/aero-sync-${TAG}-x86_64-linux-wayland"
+          mkdir -p "$STAGE/contrib"
+          install -Dm755 target/release/aero-sync "$STAGE/aero-sync"
+          install -Dm644 aero-sync.service "$STAGE/aero-sync.service"
+          install -Dm644 contrib/99-aero-sync-leds.rules "$STAGE/contrib/99-aero-sync-leds.rules"
+          install -Dm644 LICENSE "$STAGE/LICENSE"
+          install -Dm644 README.md "$STAGE/README.md"
+          tar -C dist -czf "dist/aero-sync-${TAG}-x86_64-linux-wayland.tar.gz" "aero-sync-${TAG}-x86_64-linux-wayland"
+          rm -rf "$STAGE"
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-arch-wayland
+          path: dist/*
+
+  build-rpm:
+    name: Build .rpm Package (Fedora)
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf install -y \
+            rpm-build rpmdevtools tar gzip git cargo rust gcc binutils pkgconf-pkg-config \
+            gstreamer1-devel gstreamer1-plugins-base-devel glib2-devel \
+            wayland-devel wayland-protocols-devel mesa-libgbm-devel libdrm-devel \
+            mesa-libEGL-devel mesa-libGLES-devel
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Build RPM
+        run: |
+          VER="$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)"
+          rpmdev-setuptree
+          mkdir -p dist
+
+          git archive --format=tar.gz --prefix="aero-sync-${VER}/" HEAD \
+            > "$HOME/rpmbuild/SOURCES/aero-sync-${VER}.tar.gz"
+
+          if [ -f /usr/share/wayland-protocols/staging/ext-image-copy-capture/ext-image-copy-capture-v1.xml ]; then
+            echo "[INFO] wayland-protocols supports ext-image-copy-capture-v1; building full RPM"
+            NATIVE_FLAG=1
+          else
+            echo "[INFO] Older wayland-protocols; building Mutter+Portal RPM"
+            NATIVE_FLAG=0
+          fi
+
+          rpmbuild -bb packaging/rpm/aero-sync.spec \
+            --define "pkg_version ${VER}" \
+            --define "wayland_native ${NATIVE_FLAG}"
+
+          cp "$HOME/rpmbuild/RPMS/x86_64/"*.rpm dist/
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-rpm
+          path: dist/*
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-deb-and-portal, build-arch-wayland, build-rpm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd all-dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" all-dist/* --clobber
+          else
+            gh release create "$TAG" all-dist/* \
+              --title "Aero-Sync ${TAG}" \
+              --generate-notes
+          fi
